@@ -1,0 +1,360 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Kganya Stationery Inventory</title>
+  <link rel="stylesheet" href="style.css" />
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Top Header (Shown once logged in) -->
+    <header id="app-header" class="app-header hidden">
+      <div class="header-brand">
+        <img src="kganya-logo.png" alt="Kganya Logo" class="header-logo" />
+        <div>
+          <h1 class="header-title">Kganya Inventory</h1>
+          <span id="user-badge" class="user-badge"></span>
+        </div>
+      </div>
+      <button id="logout-btn" type="button" class="btn btn-outline btn-sm">Sign Out</button>
+    </header>
+
+    <!-- Global Status / Error Banner -->
+    <div id="alert-box" class="alert-box hidden" role="alert"></div>
+
+    <!-- SCREEN 1: LOGIN -->
+    <section id="screen-login" class="screen card login-card">
+      <div class="login-brand">
+        <img src="kganya-logo.png" alt="Kganya Logo" class="login-logo" />
+        <h2>Stationery Management</h2>
+        <p class="muted-text">Sign in to manage PYK Membership Books</p>
+      </div>
+
+      <form id="login-form" class="form-stack">
+        <div class="form-group">
+          <label for="login-email">Email Address</label>
+          <input id="login-email" type="email" required autocomplete="username" />
+        </div>
+
+        <div class="form-group">
+          <label for="login-password">Password</label>
+          <input id="login-password" type="password" required autocomplete="current-password" />
+        </div>
+
+        <button id="login-submit-btn" type="submit" class="btn btn-primary btn-block">Sign In</button>
+      </form>
+    </section>
+
+    <!-- SCREEN 2: MAIN MENU & DASHBOARD -->
+    <section id="screen-menu" class="screen hidden">
+      <div class="card">
+        <h2 class="section-heading">PYK Stock Overview (R90 / Book)</h2>
+        <div class="stats-grid">
+          <div class="stat-tile stat-available">
+            <span id="stat-available" class="stat-value">0</span>
+            <span class="stat-label">Available</span>
+          </div>
+          <div class="stat-tile stat-issued">
+            <span id="stat-issued" class="stat-value">0</span>
+            <span class="stat-label">Issued</span>
+          </div>
+          <div class="stat-tile stat-missing">
+            <span id="stat-missing" class="stat-value">0</span>
+            <span class="stat-label">Missing</span>
+          </div>
+        </div>
+        <div class="next-banner">
+          Next in sequence: <strong id="menu-next-book">Checking...</strong>
+        </div>
+      </div>
+
+      <div class="menu-grid">
+        <button type="button" class="menu-btn menu-btn-gold" data-nav="screen-receive">
+          <span class="menu-btn-title">Register Received Stock</span>
+          <span class="menu-btn-sub">Log new PYK book ranges or mark missing books</span>
+        </button>
+
+        <button type="button" class="menu-btn menu-btn-navy" data-nav="screen-issue">
+          <span class="menu-btn-title">Issue Membership Book</span>
+          <span class="menu-btn-sub">Open a R90 PYK book for a member</span>
+        </button>
+
+        <button type="button" class="menu-btn menu-btn-light" data-nav="screen-records">
+          <span class="menu-btn-title">View &amp; Edit Records</span>
+          <span class="menu-btn-sub">Search or fix errors in stock &amp; issued books</span>
+        </button>
+
+        <button id="nav-admin-btn" type="button" class="menu-btn menu-btn-admin hidden" data-nav="screen-admin">
+          <span class="menu-btn-title">Admin Panel</span>
+          <span class="menu-btn-sub">Manage user roles &amp; view audit logs</span>
+        </button>
+      </div>
+    </section>
+
+    <!-- SCREEN 3: REGISTER RECEIVED STOCK -->
+    <section id="screen-receive" class="screen hidden">
+      <button type="button" class="btn btn-back" data-nav="screen-menu">&larr; Back to Main Menu</button>
+
+      <div class="card">
+        <h2 class="section-heading">Register Received Stationery</h2>
+        <form id="receive-form" class="form-stack">
+          <div class="form-group">
+            <label for="receive-item-type">Stationery Type</label>
+            <select id="receive-item-type" required>
+              <option value="PYK Book">PYK Membership Book (R90)</option>
+            </select>
+          </div>
+
+          <div class="form-row">
+            <div class="form-group form-group-sm">
+              <label for="receive-prefix">2 Letters</label>
+              <input id="receive-prefix" type="text" maxlength="2" required />
+            </div>
+            <div class="form-group">
+              <label for="receive-start">Starting Number (7 digits)</label>
+              <input id="receive-start" type="text" inputmode="numeric" maxlength="7" required />
+            </div>
+            <div class="form-group">
+              <label for="receive-end">Ending Number (7 digits)</label>
+              <input id="receive-end" type="text" inputmode="numeric" maxlength="7" required />
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label for="receive-status">Book Status</label>
+            <select id="receive-status" required>
+              <option value="available">Received &amp; Available for Issue</option>
+              <option value="missing">Missing / Not Received</option>
+            </select>
+          </div>
+
+          <div id="receive-missing-group" class="form-group hidden">
+            <label for="receive-missing-reason">Reason Missing / Notes</label>
+            <textarea id="receive-missing-reason" rows="2"></textarea>
+          </div>
+
+          <button id="receive-submit-btn" type="submit" class="btn btn-primary btn-block">Save Stock</button>
+        </form>
+      </div>
+    </section>
+
+    <!-- SCREEN 4: ISSUE MEMBERSHIP BOOK -->
+    <section id="screen-issue" class="screen hidden">
+      <button type="button" class="btn btn-back" data-nav="screen-menu">&larr; Back to Main Menu</button>
+
+      <div class="card">
+        <h2 class="section-heading">Issue PYK Membership Book (R90)</h2>
+
+        <!-- Sequential Auto-Assigned Control Number Box -->
+        <div id="auto-book-box" class="sequence-box">
+          <div>
+            <span class="sequence-label">Next Sequential Control Number</span>
+            <div id="issue-auto-control" class="sequence-number">Checking...</div>
+          </div>
+          <button id="toggle-manual-btn" type="button" class="btn btn-outline btn-sm">
+            Enter Manual Number
+          </button>
+        </div>
+
+        <!-- Manual Override Box (Hidden by default) -->
+        <div id="manual-book-box" class="manual-box hidden">
+          <div class="manual-header">
+            <label>Manual Control Number Override</label>
+            <button id="cancel-manual-btn" type="button" class="btn btn-outline btn-sm">
+              Use Auto Sequence
+            </button>
+          </div>
+          <p class="helper-note">
+            Use only if issuing a specific book out of order. Any skipped earlier book stays next in line.
+          </p>
+          <div class="form-row">
+            <div class="form-group form-group-sm">
+              <label for="issue-manual-prefix">2 Letters</label>
+              <input id="issue-manual-prefix" type="text" maxlength="2" />
+            </div>
+            <div class="form-group">
+              <label for="issue-manual-serial">7-Digit Number</label>
+              <input id="issue-manual-serial" type="text" inputmode="numeric" maxlength="7" />
+            </div>
+          </div>
+        </div>
+
+        <!-- Member Details Form (POPIA Minimal Data: Surname + Initials, Membership #, Contact #) -->
+        <form id="issue-form" class="form-stack">
+          <div class="form-group">
+            <label for="issue-surname">Member Surname &amp; Initials</label>
+            <input id="issue-surname" type="text" required />
+          </div>
+
+          <div class="form-group">
+            <label for="issue-membership">Membership Number</label>
+            <input id="issue-membership" type="text" required />
+          </div>
+
+          <div class="form-group">
+            <label for="issue-contact">Contact Number</label>
+            <input id="issue-contact" type="tel" required />
+          </div>
+
+          <button id="issue-submit-btn" type="submit" class="btn btn-primary btn-block">
+            Confirm &amp; Issue Book (R90)
+          </button>
+        </form>
+      </div>
+    </section>
+
+    <!-- SCREEN 5: VIEW & EDIT RECORDS -->
+    <section id="screen-records" class="screen hidden">
+      <button type="button" class="btn btn-back" data-nav="screen-menu">&larr; Back to Main Menu</button>
+
+      <div class="card">
+        <h2 class="section-heading">Records &amp; Corrections</h2>
+
+        <div class="form-group" style="margin-bottom: 12px;">
+          <label for="records-search">Search Records</label>
+          <input id="records-search" type="search" />
+        </div>
+
+        <div class="tab-bar">
+          <button type="button" class="tab-btn active" data-tab="tab-issued">Issued Books</button>
+          <button type="button" class="tab-btn" data-tab="tab-stock">Received Stock</button>
+        </div>
+
+        <div id="tab-issued" class="tab-panel">
+          <div id="issued-list" class="record-list"></div>
+        </div>
+
+        <div id="tab-stock" class="tab-panel hidden">
+          <div id="stock-list" class="record-list"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- SCREEN 6: ADMIN PANEL (User Roles & Audit Log Entry) -->
+    <section id="screen-admin" class="screen hidden">
+      <button type="button" class="btn btn-back" data-nav="screen-menu">&larr; Back to Main Menu</button>
+
+      <div class="card">
+        <h2 class="section-heading">Admin Audit &amp; Activity Log</h2>
+        <p class="muted-text" style="margin-bottom: 12px;">
+          Admin-only log of who entered stock, issued books, or edited records.
+        </p>
+        <button type="button" class="btn btn-primary" data-nav="screen-logs">
+          Open Audit Log &amp; Manage Entries
+        </button>
+      </div>
+
+      <div class="card">
+        <h2 class="section-heading">User Management</h2>
+        <div id="users-list" class="record-list"></div>
+      </div>
+    </section>
+
+    <!-- SCREEN 7: AUDIT LOG VIEWER & DELETER (Admin Only) -->
+    <section id="screen-logs" class="screen hidden">
+      <button type="button" class="btn btn-back" data-nav="screen-admin">&larr; Back to Admin Panel</button>
+
+      <div class="card">
+        <h2 class="section-heading">System Audit Log (Admin Only)</h2>
+        <p class="muted-text" style="margin-bottom: 12px;">
+          Tracks who performed each action, what changed, and when.
+        </p>
+
+        <div style="margin-bottom: 14px;">
+          <button id="clear-all-logs-btn" type="button" class="btn btn-outline btn-sm">
+            Delete All Logs
+          </button>
+        </div>
+
+        <div id="audit-logs-list" class="record-list"></div>
+      </div>
+    </section>
+  </div>
+
+  <!-- MODAL 1: LOW STOCK REMINDER POP-UP (Shown after login when stock is low) -->
+  <div id="modal-low-stock" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="low-stock-title">
+    <div class="modal-card">
+      <h3 id="low-stock-title">Low Stationery Stock Alert</h3>
+      <p id="low-stock-message" class="muted-text" style="margin-bottom: 14px;"></p>
+      <div class="modal-actions">
+        <button id="low-stock-receive-btn" type="button" class="btn btn-primary btn-sm">
+          Register Stock
+        </button>
+        <button type="button" class="btn btn-outline btn-sm" data-close-modal="modal-low-stock">
+          Got It
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL 2: EDIT ISSUED BOOK -->
+  <div id="modal-edit-issued" class="modal hidden">
+    <div class="modal-card">
+      <h3>Edit Issued Book Record</h3>
+      <form id="edit-issued-form" class="form-stack">
+        <input id="edit-issued-id" type="hidden" />
+        <div class="form-group">
+          <label for="edit-issued-control">Control Number (2 letters + 7 digits)</label>
+          <input id="edit-issued-control" type="text" maxlength="9" required />
+        </div>
+        <div class="form-group">
+          <label for="edit-issued-surname">Member Surname &amp; Initials</label>
+          <input id="edit-issued-surname" type="text" required />
+        </div>
+        <div class="form-group">
+          <label for="edit-issued-membership">Membership Number</label>
+          <input id="edit-issued-membership" type="text" required />
+        </div>
+        <div class="form-group">
+          <label for="edit-issued-contact">Contact Number</label>
+          <input id="edit-issued-contact" type="tel" required />
+        </div>
+        <div class="modal-actions">
+          <button type="button" class="btn btn-outline btn-sm" data-close-modal="modal-edit-issued">Cancel</button>
+          <button type="submit" class="btn btn-primary btn-sm">Save Changes</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL 3: EDIT RECEIVED STOCK -->
+  <div id="modal-edit-stock" class="modal hidden">
+    <div class="modal-card">
+      <h3>Edit Received Stock Entry</h3>
+      <form id="edit-stock-form" class="form-stack">
+        <input id="edit-stock-id" type="hidden" />
+        <div class="form-row">
+          <div class="form-group form-group-sm">
+            <label for="edit-stock-prefix">2 Letters</label>
+            <input id="edit-stock-prefix" type="text" maxlength="2" required />
+          </div>
+          <div class="form-group">
+            <label for="edit-stock-serial">7-Digit Number</label>
+            <input id="edit-stock-serial" type="text" inputmode="numeric" maxlength="7" required />
+          </div>
+        </div>
+        <div class="form-group">
+          <label for="edit-stock-status">Status</label>
+          <select id="edit-stock-status" required>
+            <option value="available">Available</option>
+            <option value="issued">Issued</option>
+            <option value="missing">Missing</option>
+          </select>
+        </div>
+        <div id="edit-stock-reason-group" class="form-group hidden">
+          <label for="edit-stock-reason">Missing Reason</label>
+          <textarea id="edit-stock-reason" rows="2"></textarea>
+        </div>
+        <div class="modal-actions">
+          <button type="button" class="btn btn-outline btn-sm" data-close-modal="modal-edit-stock">Cancel</button>
+          <button type="submit" class="btn btn-primary btn-sm">Save Changes</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>
